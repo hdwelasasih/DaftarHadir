@@ -49,6 +49,8 @@ input,textarea,select{background:#eceff0;border:1px solid #aab5b4;border-radius:
 input:focus,textarea:focus,select:focus{outline:2px solid #0b6e69;background:#fff}
 canvas{background:#fff;box-shadow:inset 0 0 0 1px #ccd}
 button{border-radius:8px;font-weight:600}
+#dupBox{background:#fff3c4;border-radius:8px;padding:10px;margin-top:10px}
+#dupBox p{margin:0}
 #kirim{width:100%;padding:14px;font-size:1.05rem}
 #paper{background:#fff;padding:16px}
 .out>thead>tr>td,.out>tbody>tr>td{border:0;padding:0}
@@ -101,6 +103,7 @@ button{border-radius:8px;font-weight:600}
 <canvas id="ttd"></canvas>
 <button id="hapus">Ulangi tanda tangan</button>
 <button id="kirim">Kirim kehadiran</button>
+<div id="dupBox" hidden><p id="dupTxt"></p><button id="dupNo">Batal, saya sudah mengisi</button> <button id="dupYes">Lanjutkan, itu bukan saya</button></div>
 </section>
 <section id="cetak" hidden>
 <div><button id="zout">− Perkecil</button> <button id="zin">+ Perbesar</button></div>
@@ -126,6 +129,7 @@ async function api(body){
   say('Memproses...');
   try{
     const r=await(await fetch(API,{method:'POST',body:JSON.stringify({id,pin:$('pin').value,...body})})).json();
+    if(r.dup)return r;
     if(r.error){say(r.error);return null}
     say('');return r;
   }catch(e){say('Gagal terhubung. Cek internet dan URL Web App.');return null}
@@ -198,11 +202,20 @@ $('kirim').onclick=async()=>{
   document.querySelectorAll('[data-c]').forEach(i=>d[i.dataset.c]=i.value.trim());
   const s=document.createElement('canvas');s.width=300;s.height=Math.round(300*cv.height/cv.width);
   s.getContext('2d').drawImage(cv,0,0,s.width,s.height);
-  $('kirim').disabled=true;
-  const r=await api({action:'sign',data:d,ttd:s.toDataURL('image/png')});
-  $('kirim').disabled=false;
-  if(r){show(r);say('Terima kasih, '+d.Nama+'. Kehadiran tersimpan.')}
+  last={data:d,ttd:s.toDataURL('image/png')};
+  await go(false);
 };
+let last=null;
+async function go(force){
+  $('kirim').disabled=true;
+  const r=await api({action:'sign',data:last.data,ttd:last.ttd,force});
+  $('kirim').disabled=false;
+  if(r&&r.dup){$('dupTxt').textContent=r.error;$('dupBox').hidden=false;return}
+  $('dupBox').hidden=true;
+  if(r){show(r);say('Terima kasih, '+last.data.Nama+'. Kehadiran tersimpan.')}
+}
+$('dupNo').onclick=()=>{$('dupBox').hidden=true;$('cari').value='';say('')};
+$('dupYes').onclick=()=>go(true);
 $('muat').onclick=load;
 // Bagian pembuat
 function fill(c){
